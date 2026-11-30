@@ -384,6 +384,7 @@
     <button class="mob" onclick="selectAll()">Select all</button>
     <button class="mob" onclick="stopSel()">Stop</button>
     <button class="mob" onclick="toggleMarket()">Palace</button>
+    <button onclick="toggleMap()" title="Show or hide the map (K)">Map [K]</button>
     <button onclick="menuOpen('mSet')">Settings</button>
     <button id="bFm" onclick="cycleFormation()" title="Change how your soldiers line up when you order them to move (E)">Formation: Swarm [E]</button>
     <input class="volr" type="range" min="0" max="1" step="0.05" value="0.6" title="Volume" oninput="setVolume(this.value)">
@@ -419,12 +420,12 @@
     <button class="mbtn" id="mResume" style="display:none" onclick="menuResume()">Resume</button>
     <div class="botrow">
       <button class="pbtn s" onclick="menuPlay()">Play vs Bot</button>
-      <button class="pbtn b" onclick="if(!gateMatch('online1')){menuShow('mNet');queueJoin()}">PLAY 1v1</button>
-      <button class="pbtn m" onclick="if(!gateMatch('online2')){setNetMode('2v2');menuShow('mNet')}">Play 2v2</button>
+      <button class="pbtn b" onclick="lobbyOpen('1v1')">PLAY 1v1</button>
+      <button class="pbtn m" onclick="lobbyOpen('2v2')">Play 2v2</button>
     </div>
   </div>
   <div class="mbox wide" id="mHist" style="display:none"></div>
-  <div class="mbox wide" id="mArmy" style="display:none"></div><div class="mbox wide" id="mPick" style="display:none"></div><div class="mbox wide" id="mCamp" style="display:none"></div><div class="mbox wide" id="mFilm" style="display:none"></div><div class="mbox wide" id="mAch" style="display:none"></div>
+  <div class="mbox wide" id="mArmy" style="display:none"></div><div class="mbox wide" id="mPick" style="display:none"></div><div class="mbox wide" id="mLobby" style="display:none"></div><div class="mbox wide" id="mCamp" style="display:none"></div><div class="mbox wide" id="mFilm" style="display:none"></div><div class="mbox wide" id="mAch" style="display:none"></div>
   <div class="mbox" id="mSet" style="display:none"></div>
   <div class="mbox wide" id="mNet" style="display:none">
     <h2>Online (Beta)</h2>
@@ -734,9 +735,9 @@ function fogify(mat){
   return mat;
 }
 const fidx=(x,z)=>{const i=Math.floor((x+HSZ)/(2*HSZ)*FN),j=Math.floor((z+HSZ)/(2*HSZ)*FN);return (i<0||j<0||i>=FN||j>=FN)?-1:j*FN+i};
-function exploredAt(x,z){const k=fidx(x,z);return k<0?0:expl[k]}
+const NOFOG=true;function exploredAt(x,z){if(NOFOG)return 1;const k=fidx(x,z);return k<0?0:expl[k]}
 function visibleAt(x,z){
-  if(mapView||Demo.on||Replay.on||bless.vision>0)return true;
+  if(NOFOG||mapView||Demo.on||Replay.on||bless.vision>0)return true;
   {const dx=market0.position.x-x,dz=market0.position.z-z;if(dx*dx+dz*dz<900)return true}
   for(const u of units)if(u.team==0){const dx=u.x-x,dz=u.z-z;if(dx*dx+dz*dz<VISR*VISR)return true}
   for(const t of towers)if(t.team==0&&t.build>.5){const dx=t.x-x,dz=t.z-z,vr=VISR*TT[t.ttype].vis;if(dx*dx+dz*dz<vr*vr)return true}
@@ -761,7 +762,7 @@ function updateFog(){
   }
   for(let k=0;k<FN*FN;k++){
     if(cur[k]>.35)expl[k]=1;
-    fogData[k*4]=((mapView||Demo.on||Replay.on||bless.vision>0)?1:Math.max(cur[k],expl[k]*.42))*255;
+    fogData[k*4]=((NOFOG||mapView||Demo.on||Replay.on||bless.vision>0)?1:Math.max(cur[k],expl[k]*.42))*255;
   }
   fogTex.needsUpdate=true;
 }
@@ -3030,11 +3031,12 @@ $('market').addEventListener('mouseleave',()=>{tip.style.display='none'});
 
 // ---------- ek HUD ----------
 // ---- minimap (top right): fog, zone owners, mines, towers, units, camera view, events; click to jump ----
+let mmOn=false;
 const mmSize=()=>W>900?176:120;
 const mmFog=document.createElement('canvas');mmFog.width=mmFog.height=40;let mmFogT=0;
 function mmRect(){const s=mmSize();return{x:W-s-12,y:12,s}}
 function mmXY(r,x,z){return[r.x+(x+MAPH)/(2*MAPH)*r.s,r.y+(z+MAPH)/(2*MAPH)*r.s]}
-function drawMinimap(){if(TW)return;
+function drawMinimap(){if(TW&&!mmOn)return;
   const r=mmRect(),c=mmFog.getContext('2d');
   if(++mmFogT%12==1){
     const im=c.createImageData(40,40);
@@ -3147,7 +3149,7 @@ addEventListener('keydown',e=>{
     if(s.length){camT.x=s.reduce((a,u)=>a+u.x,0)/s.length;camT.z=s.reduce((a,u)=>a+u.z,0)/s.length}
   }
   if(k=='g')goPalace();
-  if(k=='k'){mapView=!mapView;say(mapView?'Map view (no fog) - press K to return':'Normal view')}
+  if(k=='k'){mmOn=!mmOn;say(mmOn?'Map on (press K to hide)':'Map off')}
   if(k=='+'||k=='=')gameSpeed=Math.min(3,gameSpeed+1);
   if(k=='-'||k=='_')gameSpeed=Math.max(1,gameSpeed-1);
   if(k=='delete'){rally=null;if(rallyMesh)rallyMesh.visible=false;say('Rally point removed')}
@@ -3160,6 +3162,7 @@ addEventListener('keydown',e=>{
   if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
 });
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+window.toggleMap=()=>{mmOn=!mmOn;say(mmOn?'Map on (press K to hide)':'Map off')};
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 addEventListener('wheel',e=>{zoom.t=Math.max(.32,Math.min(1.9,zoom.t*(1+e.deltaY*.0012)))},{passive:true});
 addEventListener('mousemove',e=>{
@@ -5171,7 +5174,7 @@ function applyQuality(){
 function menuShow(id){
   for(const el of document.querySelectorAll('#menu .mbox'))el.style.display=el.id==id?(id=='mMain'?'flex':'block'):'none';
   if(id=='mMain'&&$('mInfo'))$('mInfo').textContent=FACTIONS[0].name+'   -   Bot difficulty: '+settings.difficulty;
-  pvOn=false;if(id=='mHist')renderHist();if(id=='mCamp')renderCamp();if(id=='mNet')renderNet();if(id=='mArmy')renderArmy();if(id=='mPick')renderPick();if(id=='mFilm')renderFilm();if(id=='mAch')renderAch();if(id=='mSet')renderSettings();
+  pvOn=false;if(id=='mHist')renderHist();if(id=='mCamp')renderCamp();if(id=='mNet')renderNet();if(id=='mArmy')renderArmy();if(id=='mPick')renderPick();if(id=='mLobby')renderLobby();if(id=='mFilm')renderFilm();if(id=='mAch')renderAch();if(id=='mSet')renderSettings();
 }
 function menuOpen(p){setMenuUI(true);paused=true;$('menu').classList.toggle('ing',inGame);$('menu').style.display='flex';$('mResume').style.display=inGame?'block':'none';menuShow(p||'mMain')}
 function menuResume(){setMenuUI(false);pvOn=false;$('menu').style.display='none';paused=false}
@@ -7036,7 +7039,7 @@ const b64=d=>btoa(unescape(encodeURIComponent(JSON.stringify(d))));
 const unb64=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/\s+/g,'')))));
 const CD0=()=>({rain:0,fireball:0,charge:0,wall:0,lightning:0});
 const gX=v=>Net.mir?-v:v,gT=t=>Net.mir?1-t:t;
-function netUI(t){const e=$('netStatus');if(e)e.textContent=t}
+function netUI(t){const e=$('netStatus');if(e)e.textContent=t;Net.lobMsg=t;const L=$('mLobby');if(L&&L.style.display!=='none'&&typeof renderLobby=='function')renderLobby()}
 // ---- text chat + voice chat (WebRTC audio over the same connections as the game) ----
 let chatLast=0;
 function chatLine(name,text,sys){
@@ -7099,13 +7102,13 @@ function chatInit(){
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){chatSend(inp.value);close()}else if(e.key==='Escape')close()});
   inp.addEventListener('keyup',e=>e.stopPropagation());
   addEventListener('keydown',e=>{if(e.key==='Enter'&&d.style.display!=='none'&&document.activeElement!==inp&&!e.repeat){e.preventDefault();open()}});
-  setInterval(()=>{d.style.display=(Net.active||Net.open)?'block':'none'},500);
+  setInterval(()=>{d.style.display=(Net.active||Net.open||(Net.peers&&Net.peers.some(p=>p&&p.open)))?'block':'none'},500);
   chatUpdate();
 }
 chatInit();
 function netReset(){try{if(Net.mic){Net.mic.getTracks().forEach(t=>t.stop())}for(const a of Net.audios||[]){a.srcObject=null}}catch(e){}
   try{for(const p of Net.peers){if(p&&p.dc)p.dc.close();if(p&&p.pc)p.pc.close()}if(Net.dc)Net.dc.close();if(Net.pc)Net.pc.close();if(Net.peerObj)Net.peerObj.destroy()}catch(e){}
-  Object.assign(Net,{atr:null,mic:null,micOn:false,sentOn:null,calls:[],audios:[],remoteId:null,queue:false,queueNext:null,peerObj:null,pc:null,dc:null,peers:[],open:false,host:false,guest:false,active:false,role:null,map:new Map(),tmap:new Map(),cmap:new Map(),cd:CD0(),ev:[],hello:null,started:false,t:0,mir:false,sg:1,myTeam:1});
+  Object.assign(Net,{room:false,roomCode:null,pickPhase:false,go:false,fac:null,facPicked:false,myCap:false,lobMsg:'',atr:null,mic:null,micOn:false,sentOn:null,calls:[],audios:[],remoteId:null,queue:false,queueNext:null,peerObj:null,pc:null,dc:null,peers:[],open:false,host:false,guest:false,active:false,role:null,map:new Map(),tmap:new Map(),cmap:new Map(),cd:CD0(),ev:[],hello:null,started:false,t:0,mir:false,sg:1,myTeam:1});
 }
 function waitIce(pc){
   return new Promise(res=>{
@@ -7173,23 +7176,23 @@ function renderNet(){
   $('netHost').innerHTML=h;
 }
 function tryStartHost(){
-  if(Net.role!='host'||Net.started)return;
+  if(Net.role!='host'||Net.started)return;if(Net.room&&!Net.go){for(const p of Net.peers)if(p&&p.hello&&p.hello.map!==MAPID&&!p.mapSent){p.mapSent=true;netSendTo(p,{t:'map',map:MAPID})}netUI(Net.lobMsg||'');return}
   const need=netSlots().length;
   if(Net.peers.filter(p=>p&&p.open&&p.hello).length<need)return;
   const bads=Net.peers.filter(p=>p&&p.hello&&p.hello.map!==MAPID);
   if(bads.length){for(const p of bads)if(!p.mapSent){p.mapSent=true;netSendTo(p,{t:'map',map:MAPID})}netUI('A player is switching to your map ('+MAPS[MAPID].name+')...');return}
-  Net.started=true;Net.active=true;Net.host=true;Net.open=true;Net.queue=false;
-  applyFaction(0,0);applyFaction(1,0);
+  Net.started=true;Net.active=true;Net.host=true;Net.open=true;Net.queue=false;Net.pickPhase=false;Net.go=false;
+  applyFaction(0,(Net.fac&&Net.fac[0])||0);applyFaction(1,(Net.fac&&Net.fac[1])||0);
   const en=Net.peers.find(p=>p.team==1);
   costumeOf[0]=Object.assign({},settings.costumes);costumeOf[1]=Object.assign({},(en&&en.hello&&en.hello.c)||{});
-  for(const p of Net.peers)netSendTo(p,{t:'start',team:p.team,cs:[costumeOf[0],costumeOf[1]]});
+  for(const p of Net.peers)netSendTo(p,{t:'start',team:p.team,cs:[costumeOf[0],costumeOf[1]],f:[(Net.fac&&Net.fac[0])||0,(Net.fac&&Net.fac[1])||0]});
   restart();
   inGame=true;setMenuUI(false);$('menu').style.display='none';$('endScr').style.display='none';startMusic();
   say('Online match started - you are the BLUE side');
 }
 function startOnlineGuest(m){
   Net.active=true;Net.guest=true;Net.started=true;Net.queue=false;Net.myTeam=m.team;Net.mir=m.team==1;Net.sg=Net.mir?-1:1;
-  applyFaction(0,0);applyFaction(1,0);
+  const ff=m.f||[0,0];applyFaction(0,ff[m.team]||0);applyFaction(1,ff[1-m.team]||0);
   costumeOf[0]=Object.assign({},m.cs[m.team]||{});costumeOf[1]=Object.assign({},m.cs[1-m.team]||{});
   restart();Rec.on=false;
   for(const u of units)scene.remove(u.obj);units=[];Net.map=new Map();Net.tmap=new Map();Net.cmap=new Map();
@@ -7197,6 +7200,8 @@ function startOnlineGuest(m){
   say(m.team==0?'Online match started - you are on the HOST side':'Online match started - the host is your opponent');
 }
 function netOnMsg(m,peer){if(m.t=='chat'){chatRecv(m,peer);return}
+  if(m.t=='pick'&&Net.role=='guest'){Net.pickPhase=true;Net.myCap=!!m.cap;Net.facPicked=false;menuShow('mLobby');return}
+  if(m.t=='fac'&&Net.role=='host'&&Net.pickPhase&&peer&&peer.team===1){Net.fac[1]=+m.f||0;lobbyLaunchCheck();return}
   if(m.t=='busy'){if(Net.queueNext)Net.queueNext();return}
   if(m.t=='map'){guestMapSwitch(m.map);return}
   if(m.t=='hello'){if(peer){peer.hello=m;tryStartHost()}return}
@@ -7253,7 +7258,7 @@ function netSnap(){
     g:[Math.floor(gold[0]),Math.floor(gold[1])],d:[Math.floor(dia[0]),Math.floor(dia[1])],
     tw:towers.filter(t=>t.hp>0).map(t=>[t.id,t.team,t.ttype,+t.x.toFixed(1),+t.z.toFixed(1),Math.ceil(t.hp),Math.ceil(t.max),+t.build.toFixed(2)]),
     ch:chests.filter(c=>!c.done).map(c=>[+c.x.toFixed(1),+c.z.toFixed(1),c.rich?1:0]),
-    u:units.filter(u=>u.hp>0).map(u=>[u.id,u.type,u.team,+u.x.toFixed(1),+u.z.toFixed(1),Math.ceil(u.hp),Math.ceil(u.max),+u.face.toFixed(2),u.moving?1:0,u.atkT>0?1:0,u.rank||0,u.mining?1:0]),
+    u:units.filter(u=>u.hp>0).map(u=>[u.id,u.type,u.team,+u.x.toFixed(1),+u.z.toFixed(1),Math.ceil(u.hp),Math.ceil(u.max),+u.face.toFixed(2),u.moving?1:0,u.atkT>0?1:0,u.rank||0,u.mining?1:0,u.v||'']),
     q:[trainQ[0],trainQ[1]].map(Q=>Q.map(j=>[j.type,+j.t.toFixed(1),+j.total.toFixed(1),j.sid])),
     z:ZONES.map(z=>[z.owner,+z.p.toFixed(3),Math.round(z.reserve||0)])};
 }
@@ -7269,10 +7274,10 @@ function guestFx(e){
 function guestApply(s){
   const my=Net.myTeam,fp=Net.mir?Math.PI:0,seen=new Set();
   for(const a of s.u){
-    const [id,type,team,x,z,hp,max,face,mv,atk,rank,mine]=a;seen.add(id);
+    const [id,type,team,x,z,hp,max,face,mv,atk,rank,mine,vv]=a;seen.add(id);
     let u=Net.map.get(id);
     if(!u){
-      u=spawn(gT(team),type,true,{x:gX(x),z:gX(z)});if(!u)continue;
+      u=spawn(gT(team),vv||type,true,{x:gX(x),z:gX(z)});if(!u)continue;
       u.id=id;u.x=gX(x);u.z=gX(z);u.face=face+fp;u.hp=hp;Net.map.set(id,u);
     }
     if(hp<u.hp-.5)u.hurt=.15;
@@ -7399,6 +7404,103 @@ async function roomStart(role){
   }
 }
 window.roomHost=()=>roomStart('host');window.roomJoin=()=>roomStart('guest');
+// ---- online lobby: create a room (6-digit code), friends join with the code, the host starts 1v1 or 2v2, then both sides pick an army ----
+function lobbyOpen(mode){netReset();Net.mode=mode||'1v1';menuShow('mLobby')}
+function lobbyBack(){netReset();menuShow('mMain')}
+function lobbyMode(m){Net.mode=m;renderLobby()}
+function lobbyCopy(){try{navigator.clipboard.writeText(Net.roomCode||'')}catch(e){}netUI('Code copied: '+(Net.roomCode||''))}
+async function lobbyCreate(tries){
+  tries=tries||0;const mode=Net.mode;netReset();Net.mode=mode;Net.room=true;
+  try{await loadScript('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')}catch(e){netUI(e.message);Net.room=false;return}
+  const code=String(Math.floor(100000+Math.random()*900000));
+  const peer=new Peer('stickzones-r-'+code);Net.peerObj=peer;Net.roomCode=code;
+  netUI('Creating the room...');
+  peer.on('open',()=>{
+    Net.role='host';Net.peers=[];peer.on('call',voiceIncoming);
+    peer.on('connection',conn=>{
+      if(Net.started||Net.pickPhase||Net.peers.filter(p=>p&&p.dc).length>=3){conn.on('open',()=>{conn.send('{"t":"busy"}');setTimeout(()=>conn.close(),300)});return}
+      const slot={i:Net.peers.length,team:1,pc:null,dc:null,open:false,hello:null};Net.peers.push(slot);
+      if(!Net.remoteId)Net.remoteId=conn.peer;
+      netBind(peerAdapter(conn),slot);
+    });
+    netUI('Room ready. Send the code to your friend.');
+  });
+  peer.on('error',err=>{
+    if(err.type=='unavailable-id'&&tries<5){try{peer.destroy()}catch(e){}lobbyCreate(tries+1);return}
+    netUI(err.type=='network'||err.type=='server-error'||err.type=='socket-error'?'Could not reach the room server. Check your internet and try again.':'Room error: '+err.type);
+  });
+}
+async function lobbyJoin(codeArg){
+  const raw=codeArg||(($('lobJoin')&&$('lobJoin').value)||Net.joinTxt||'');
+  const code=String(raw).replace(/\D/g,'').slice(0,6);
+  if(code.length!==6){netUI('Type the 6-digit room code.');return}
+  const mode=Net.mode;netReset();Net.mode=mode;Net.room=true;Net.roomCode=code;
+  try{await loadScript('https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js')}catch(e){netUI(e.message);Net.room=false;Net.roomCode=null;return}
+  const peer=new Peer();Net.peerObj=peer;peer.on('call',voiceIncoming);
+  netUI('Joining room '+code+'...');
+  peer.on('open',()=>{
+    const id='stickzones-r-'+code,conn=peer.connect(id,{reliable:true});Net.role='guest';Net.remoteId=id;
+    netBind(peerAdapter(conn),null);
+    setTimeout(()=>{if(!Net.started&&!Net.open)netUI('Could not reach room '+code+'. Check the code and make sure the host created the room.')},9000);
+  });
+  peer.on('error',err=>{netUI(err.type=='peer-unavailable'?'Room '+code+' was not found. Check the code.':'Connection error: '+err.type)});
+}
+function lobbyStart(){
+  if(Net.role!='host'||!Net.room||Net.started||Net.pickPhase)return;
+  const need=Net.mode=='2v2'?3:1,ps=(Net.peers||[]).filter(p=>p&&p.open&&p.hello);
+  if(ps.length<need){netUI('Waiting for more players ('+ps.length+' / '+need+')...');return}
+  const bads=ps.filter(p=>p.hello.map!==MAPID);
+  if(bads.length){for(const p of bads)if(!p.mapSent){p.mapSent=true;netSendTo(p,{t:'map',map:MAPID})}netUI('A player is switching to your map...');return}
+  ps.slice(need).forEach(p=>{try{netSendTo(p,{t:'busy'});p.dc.close()}catch(e){}});
+  const use=ps.slice(0,need);use.forEach((p,k)=>{p.team=netSlots()[k]});Net.peers=use;
+  Net.pickPhase=true;Net.fac=[null,null];Net.facPicked=false;Net.myCap=true;
+  const cap=use.find(p=>p.team==1);
+  for(const p of use)netSendTo(p,{t:'pick',cap:p===cap});
+  renderLobby();
+}
+function lobbyLaunchCheck(){
+  if(Net.fac&&Net.fac[0]!=null&&Net.fac[1]!=null){Net.go=true;tryStartHost()}
+}
+function netPickFac(i){
+  if(Net.facPicked)return;
+  Net.facPicked=true;
+  if(Net.role=='host'){Net.fac[0]=i;lobbyLaunchCheck()}else netSend({t:'fac',f:i});
+  renderLobby();
+}
+function renderLobby(){
+  const el=$('mLobby');if(!el)return;
+  const ji=$('lobJoin');if(ji)Net.joinTxt=ji.value;
+  const two=Net.mode=='2v2',need=two?3:1,ps=(Net.peers||[]).filter(p=>p&&p.open&&p.hello);
+  let h='<h2>Online</h2>';
+  if(Net.pickPhase){
+    if(Net.facPicked)h+='<div class="note" style="font-size:16px;margin:30px 0">Army chosen. Waiting for the other side...</div>';
+    else if(!Net.myCap)h+='<div class="note" style="font-size:16px;margin:30px 0">Your team captain is choosing the army...</div>';
+    else{
+      h+='<h2 style="margin-top:0">'+tr(302)+'</h2><div class="pick">';
+      FACTIONS.forEach((F,i)=>{h+='<div class="pcard" onclick="netPickFac('+i+')"><img src="'+armyArt(i)+'"><b>'+F.name+'</b><span>'+F.bonus+'</span><small>'+F.n.join(' · ')+'</small></div>'});
+      h+='</div>';
+    }
+  }else if(Net.role=='host'&&Net.roomCode){
+    h+='<div class="note">Room code</div><div style="font:900 56px Arial;letter-spacing:12px;color:#ffb36a;margin:6px 0;user-select:all">'+Net.roomCode+'</div><button class="mbtn" onclick="lobbyCopy()">Copy code</button>';
+    h+='<div class="row" style="margin:12px 0"><label style="width:auto">Mode</label>'+chip(!two,'1v1',"lobbyMode('1v1')")+chip(two,'2v2 (you + ally vs 2)',"lobbyMode('2v2')")+'</div>';
+    h+='<div class="note" style="font-size:15px">Players joined: <b>'+ps.length+' / '+need+'</b></div>';
+    h+='<button class="mbtn pri" '+(ps.length>=need?'':'disabled style="opacity:.5"')+' onclick="lobbyStart()">Start game</button>';
+    h+='<button class="mbtn" onclick="lobbyBack()">Close room</button>';
+  }else if(Net.role=='guest'&&Net.roomCode){
+    h+='<div class="note">Room</div><div style="font:900 44px Arial;letter-spacing:10px;color:#ffb36a;margin:6px 0">'+Net.roomCode+'</div>';
+    h+='<div class="note" style="font-size:15px;margin:10px 0">'+(Net.open?'Joined! Waiting for the host to start the game...':'Joining...')+'</div>';
+    h+='<button class="mbtn" onclick="lobbyBack()">Leave room</button>';
+  }else{
+    h+='<button class="mbtn pri" onclick="lobbyCreate()">Create room</button>';
+    h+='<h3 style="margin:16px 0 6px;color:#ffe0cc">Join a room</h3><div class="row" style="margin:0"><input id="lobJoin" maxlength="6" inputmode="numeric" placeholder="6-digit code" value="'+(Net.joinTxt||'')+'" style="flex:1;min-width:0;background:#0e0807;border:1px solid #ff8a2a88;border-radius:8px;color:#fff;padding:10px;font:20px Arial;letter-spacing:6px;text-align:center"><button class="mbtn pri" onclick="lobbyJoin()">Join room</button></div>';
+    h+='<div class="row" style="margin:12px 0 0"><button class="mbtn" onclick="menuShow(\'mNet\');queueJoin()">Random opponent</button><button class="mbtn" onclick="menuShow(\'mNet\')">Advanced</button></div>';
+    h+='<button class="mbtn" onclick="lobbyBack()">Back</button>';
+  }
+  if(Net.lobMsg&&!Net.pickPhase)h+='<div class="note" style="margin-top:10px;color:#ffd27a">'+String(Net.lobMsg).replace(/</g,'&lt;')+'</div>';
+  el.innerHTML=h;
+  const inp=$('lobJoin');if(inp){inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key=='Enter')lobbyJoin()});inp.addEventListener('keyup',e=>e.stopPropagation())}
+}
+window.lobbyOpen=lobbyOpen;window.lobbyBack=lobbyBack;window.lobbyMode=lobbyMode;window.lobbyCopy=lobbyCopy;window.lobbyCreate=lobbyCreate;window.lobbyJoin=lobbyJoin;window.lobbyStart=lobbyStart;window.netPickFac=netPickFac;
 function queueCancel(){netReset();netUI('Search cancelled.')}
 function queueTry(n){
   if(!Net.queue)return;
@@ -7822,7 +7924,7 @@ applyQuality();applyCamera();
 paused=true;setMenuUI(true);$('menu').style.display='flex';menuShow('mMain');
 applyLang();document.querySelectorAll('input.volr').forEach(e=>{e.value=settings.volume;pfill(e)});
 if(!Profile&&!(AUTO&&AUTO.a))showAccount();
-if(AUTO&&AUTO.a){const a=AUTO.a;setTimeout(()=>{if(a=='story'){const ac=$('acct');if(ac)ac.style.display='none';storyPlay(AUTO.speed===2?2:1)}else if(a=='bot')menuPlay();else if(a=='tut')tutStart();else if(a=='online1'){menuShow('mNet');queueJoin()}else if(a=='online2'){setNetMode('2v2');menuShow('mNet')}else if(a=='rjoin'){menuShow('mNet');$('roomCode').value=AUTO.code||'';roomJoin()}else if(a=='qguest'){menuShow('mNet');queueResume(AUTO.slot||0)}else if(a=='join'){menuShow('mNet');$('joinIn').value=AUTO.code||'';netJoinStart()}},400)}
+if(AUTO&&AUTO.a){const a=AUTO.a;setTimeout(()=>{if(a=='story'){const ac=$('acct');if(ac)ac.style.display='none';storyPlay(AUTO.speed===2?2:1)}else if(a=='bot')menuPlay();else if(a=='tut')tutStart();else if(a=='online1'){menuShow('mNet');queueJoin()}else if(a=='online2'){setNetMode('2v2');menuShow('mNet')}else if(a=='rjoin'){lobbyOpen('1v1');lobbyJoin(AUTO.code)}else if(a=='qguest'){menuShow('mNet');queueResume(AUTO.slot||0)}else if(a=='join'){menuShow('mNet');$('joinIn').value=AUTO.code||'';netJoinStart()}},400)}
 
 // ---------- başla ----------
 selectAll();updateFog();
